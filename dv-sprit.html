@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>정령 옵션 확률 계산기</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #101713;
+    --panel: #18231d;
+    --surface: #1d2b23;
+    --line: #34453a;
+    --text: #f0f5ee;
+    --muted: #aabbad;
+    --accent: #c5ed9c;
+    --ink: #182614;
+    font-family: "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--text);
+    background: radial-gradient(ellipse at 83% 0, #233729, transparent 44rem), var(--bg);
+    line-height: 1.55;
+  }
+  main { width: min(1080px, calc(100% - 56px)); margin: 0 auto; padding: 36px 0 32px; }
+  a { color: var(--accent); text-underline-offset: 4px; }
+  button, select { font: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .topline { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: .84rem; }
+  .brand { display: flex; gap: 10px; align-items: center; color: var(--accent); font-weight: 750; }
+  .brand-mark { display: grid; place-items: center; width: 27px; aspect-ratio: 1; border: 1px solid #587052; border-radius: 9px; }
+  .topline a { color: var(--muted); }
+  .hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    margin: 20px 0 24px;
+    padding: clamp(24px, 5vw, 50px);
+    border: 1px solid #3d5342;
+    border-radius: 24px;
+    background: linear-gradient(106deg, #233529, #1b2b22 65%, #253d30);
+  }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: clamp(1.8rem, 4.8vw, 3.5rem); letter-spacing: -.065em; line-height: 1.14; }
+  .hero p { margin-top: 14px; color: #bdcdbe; font-size: clamp(.88rem, 1.85vw, 1.02rem); }
+  .orbit { position: absolute; z-index: -1; right: 7%; top: 50%; width: 206px; aspect-ratio: 1; transform: translateY(-50%); border: 1px solid #73977939; border-radius: 50%; display: grid; place-items: center; }
+  .orbit::before { content: ""; position: absolute; inset: 17px; border: 1px dashed #a6ca954d; border-radius: 50%; }
+  .orbit::after { content: ""; position: absolute; inset: -16px; border: 1px solid #73977927; border-radius: 50%; }
+  .crystal { width: 87px; aspect-ratio: .82; clip-path: polygon(50% 0, 85% 24%, 100% 66%, 50% 100%, 0 66%, 15% 24%); background: conic-gradient(from 34deg at 52% 54%, #c1e7a7, #5d8e71 25%, #accf8d 26%, #3a705b 48%, #9cce92 50%, #b9dc9c 72%, #5b9b73 74%, #c1e7a7); }
+  .spark { position: absolute; color: var(--accent); font-size: 1.5rem; right: 9%; top: 16%; }
+  .layout { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 18px; }
+  .panel { border: 1px solid var(--line); background: var(--panel); padding: clamp(17px, 2.6vw, 27px); border-radius: 20px; }
+  h2 { font-size: 1.24rem; letter-spacing: -.04em; }
+  .sub { color: var(--muted); font-size: .86rem; margin-top: 4px; }
+  fieldset { min-width: 0; padding: 0; border: 0; margin: 19px 0 0; }
+  legend { font-weight: 700; font-size: .85rem; padding: 0; margin-bottom: 8px; }
+  .choices { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; }
+  .choice { position: relative; display: block; cursor: pointer; }
+  .choice input { position: absolute; margin: 0; opacity: 0; width: 1px; height: 1px; }
+  .choice span { display: grid; place-items: center; min-height: 43px; padding: 5px 2px; border: 1px solid var(--line); border-radius: 9px; background: #121d17; color: var(--muted); font-size: .87rem; font-weight: 700; white-space: nowrap; }
+  .choice input:checked + span { background: var(--accent); color: var(--ink); border-color: var(--accent); }
+  .choice input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
+  select { width: 100%; min-width: 0; padding: 9px 7px; color: var(--text); border: 1px solid var(--line); border-radius: 8px; background: #121d17; font-size: .86rem; }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .option-group { margin: 0; display: grid; align-content: start; gap: 9px; }
+  .option-group legend { font-size: .83rem; font-weight: 700; }
+  .option-group label { display: grid; gap: 5px; color: var(--muted); font-size: .79rem; }
+  .note { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; color: var(--muted); font-size: .81rem; }
+  .target, .combinations { margin-top: 18px; }
+  .target-options { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 14px; }
+  .target-result { margin-top: 12px; min-height: 1.6em; }
+  .target-percent { color: var(--accent); font-size: 1.45rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .combination-summary { margin-top: 12px; color: var(--accent); font-size: .9rem; font-weight: 750; }
+  .combination-list { max-height: 32rem; overflow: auto; margin-top: 8px; }
+  .combination-list table { margin-top: 0; }
+  .combination-list th { position: sticky; top: 0; background: var(--panel); }
+  .combination-list td:last-child { white-space: nowrap; }
+  table { width: 100%; border-collapse: collapse; margin-top: 13px; font-size: .88rem; text-align: left; }
+  th, td { border-bottom: 1px solid var(--line); padding: 8px 4px; }
+  th { color: var(--muted); }
+  th:not(:first-child), td:not(:first-child) { text-align: right; }
+  td { font-variant-numeric: tabular-nums; }
+  footer { color: var(--muted); font-size: .8rem; padding: 17px 1px 0; }
+  @media (max-width: 760px) {
+    main { width: calc(100% - 30px); padding-top: 20px; }
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .orbit { opacity: .36; right: -46px; width: 166px; }
+    .hero { margin-block: 15px; }
+    .target-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .probability-table { font-size: .78rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="topline">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">✦</span> 드래곤빌리지</div>
+    <a href="https://www.dragonvillage.net/notice/20836" target="_blank" rel="noopener">공식 확률표 ↗</a>
+  </div>
+  <header class="hero">
+    <div class="orbit" aria-hidden="true"><span class="crystal"></span><span class="spark">✧</span></div>
+    <h1>정령 옵션 확률 계산기</h1>
+    <p>재료 정령 두 마리의 옵션으로 진화 후 가능한 모든 옵션 조합을 확인하세요.</p>
+  </header>
+  <div class="layout">
+    <section class="panel" aria-labelledby="materials-title">
+      <h2 id="materials-title">재료 옵션 입력</h2>
+      <fieldset>
+        <legend>진화 단계</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="grade" value="4" checked><span>4성 → 5성</span></label>
+          <label class="choice"><input type="radio" name="grade" value="5"><span>5성 → 6성</span></label>
+        </div>
+      </fieldset>
+      <div id="options" class="options"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="ability-title">
+      <h2 id="ability-title">슬롯별 옵션 확률</h2>
+      <div id="ability-results" aria-live="polite"></div>
+    </section>
+  </div>
+  <section class="panel target" aria-labelledby="target-title">
+    <h2 id="target-title">원하는 옵션 확률</h2>
+    <p class="sub">원하는 슬롯의 옵션을 지정하세요. 상관없는 슬롯은 ‘아무 옵션’으로 두세요.</p>
+    <div id="target-options" class="options target-options option-group"></div>
+    <div id="target-result" class="target-result" aria-live="polite"></div>
+  </section>
+  <section class="panel combinations" aria-labelledby="combinations-title">
+    <h2 id="combinations-title">전체 옵션 조합</h2>
+    <p id="combination-summary" class="combination-summary" aria-live="polite"></p>
+    <p id="combination-note" class="sub"></p>
+    <div id="combination-results"></div>
+  </section>
+  <footer>드래곤빌리지 공식 확률 공지 · 2026.11.12 기준</footer>
+</main>
+<script>
+  const abilities = ['공격력 (%)', '방어력 (%)', '체력 (%)', '공격력 (+)', '방어력 (+)', '체력 (+)'];
+  // 6성 4번 슬롯의 공지 표기값. 0개와 6개는 후보 유형이 하나인 경우다.
+  const fourthSlotPercent = [0, 16.6667, 33.3333, 50, 71.1111, 94.4444, 100];
+  const byId = id => document.getElementById(id);
+  const percent = value => value.toFixed(4) + '%';
+
+  function makeNode(tag, content, className) {
+    const node = document.createElement(tag);
+    node.textContent = content;
+    if (className) node.className = className;
+    return node;
+  }
+
+  const options = byId('options');
+  const savedAbilities = { 4: Array(4).fill(''), 5: Array(6).fill('') };
+  const targetAbilities = { 4: Array(3).fill(''), 5: Array(4).fill('') };
+  let grade = 4;
+
+  function abilitySelect(placeholder, value, includeTypes = false) {
+    const input = document.createElement('select');
+    input.append(new Option(placeholder, ''));
+    if (includeTypes) {
+      input.append(new Option('능력치 상관없이 %', '%'), new Option('능력치 상관없이 +', '+'));
+    }
+    input.append(...abilities.map((ability, index) => new Option(ability, index)));
+    input.value = value;
+    return input;
+  }
+
+  function renderAbilityInputs() {
+    const slotCount = grade - 2;
+    options.replaceChildren();
+
+    for (let material = 0; material < 2; material++) {
+      const group = makeNode('fieldset', '', 'option-group');
+      group.append(makeNode('legend', '정령 ' + (material + 1)));
+      for (let slot = 0; slot < slotCount; slot++) {
+        const label = makeNode('label', (slot + 1) + '번 옵션');
+        const index = material * slotCount + slot;
+        const input = abilitySelect('선택', savedAbilities[grade][index]);
+        input.addEventListener('change', () => {
+          savedAbilities[grade][index] = input.value;
+          renderAbilities();
+        });
+        label.append(input);
+        group.append(label);
+      }
+      options.append(group);
+    }
+
+    renderAbilities();
+  }
+
+  function renderTargetInputs() {
+    byId('target-options').replaceChildren(...targetAbilities[grade].map((value, index) => {
+      const label = makeNode('label', (index + 1) + '번 슬롯');
+      const input = abilitySelect('아무 옵션', value, true);
+      input.addEventListener('change', () => {
+        targetAbilities[grade][index] = input.value;
+        renderTargetProbability();
+      });
+      label.append(input);
+      return label;
+    }));
+  }
+
+  function renderTargetProbability() {
+    const output = byId('target-result');
+    const selected = savedAbilities[grade];
+    const targets = targetAbilities[grade];
+    if (selected.includes('')) {
+      output.replaceChildren(makeNode('p', '재료 옵션을 모두 선택하면 추정 확률이 표시됩니다.', 'sub'));
+      return;
+    }
+    if (targets.every(value => value === '')) {
+      output.replaceChildren(makeNode('p', '원하는 옵션을 한 슬롯 이상 지정하세요.', 'sub'));
+      return;
+    }
+
+    const slots = slotProbabilities(selected);
+    let chance = 1;
+    targets.forEach((value, slot) => {
+      if (value === '') return;
+      const matching = slots[slot].filter(candidate => {
+        const type = candidate.index < 3 ? '%' : '+';
+        return value === type || value === String(candidate.index);
+      });
+      chance *= matching.reduce((sum, option) => sum + option.chance, 0);
+    });
+    output.replaceChildren(
+      makeNode('p', '지정한 옵션을 모두 얻을 추정 확률', 'sub'),
+      makeNode('strong', percent(chance * 100), 'target-percent')
+    );
+  }
+
+  function probabilityTable(headers, entries) {
+    const table = makeNode('table', '', 'probability-table');
+    const header = table.createTHead().insertRow();
+    headers.forEach(text => {
+      const cell = makeNode('th', text);
+      cell.scope = 'col';
+      header.append(cell);
+    });
+    const body = table.createTBody();
+    for (const entry of entries) {
+      const row = body.insertRow();
+      entry.forEach(text => row.append(makeNode('td', text)));
+    }
+    return table;
+  }
+
+  function renderAbilities() {
+    const output = byId('ability-results');
+    const selected = savedAbilities[grade];
+    const remaining = selected.filter(value => value === '').length;
+
+    if (remaining) {
+      output.replaceChildren(makeNode('p', '재료 옵션 입력에서 남은 옵션 ' + remaining + '개를 선택하세요.', 'sub'));
+    } else if (grade === 4) {
+      const entries = countAbilities(selected).map((count, index) => ({
+        name: abilities[index], count
+      })).sort((a, b) => b.count - a.count);
+      output.replaceChildren(
+        probabilityTable(['능력치', '재료 내 개수', '슬롯별 확률'], entries.map(({ name, count }) => [name, count + '개', percent(count * 25)])),
+        makeNode('p', '재료 옵션 4개 각각에 25%가 배정됩니다. 같은 옵션의 확률은 합산합니다.', 'note')
+      );
+    } else {
+      const percentCount = selected.filter(value => Number(value) < 3).length;
+      const firstThree = percentCount / selected.length * 100;
+      const fourth = fourthSlotPercent[percentCount];
+      const entries = [
+        ['비율 (%)', percentCount + '개', percent(firstThree), percent(fourth)],
+        ['고정 (+)', (selected.length - percentCount) + '개', percent(100 - firstThree), percent(100 - fourth)]
+      ];
+      const note = percentCount === 0 || percentCount === selected.length
+        ? '재료 옵션이 한 유형으로만 구성되어 해당 유형의 확률을 100%로 표시합니다.'
+        : '공식 표에 공개된 비율(%)·고정(+) 유형별 확률입니다. 공격력·방어력·체력 각각의 6성 계산식은 공지에 공개되어 있지 않습니다.';
+      output.replaceChildren(
+        probabilityTable(['유형', '재료 내 개수', '1~3번 슬롯', '4번 슬롯'], entries),
+        makeNode('p', note, 'note')
+      );
+    }
+    renderTargetProbability();
+    renderCombinations();
+  }
+
+  function countAbilities(selected) {
+    const counts = abilities.map(() => 0);
+    for (const value of selected) counts[Number(value)]++;
+    return counts;
+  }
+
+  // 슬롯별 독립 추첨을 가정하고, 6성 4번 슬롯은 공지의 유형 확률을
+  // 같은 유형 안에서 재료에 들어 있는 옵션 개수에 비례해 배분한다.
+  function slotProbabilities(selected) {
+    const counts = countAbilities(selected);
+    const types = counts.map((count, index) => ({ count, index })).filter(type => type.count > 0);
+    const base = types.map(({ index, count }) => ({ index, chance: count / selected.length }));
+    const slots = [base, base, base];
+
+    if (grade === 5) {
+      const percentCount = counts[0] + counts[1] + counts[2];
+      const fixedCount = selected.length - percentCount;
+      const fourthPercent = fourthSlotPercent[percentCount] / 100;
+      slots.push(types.map(({ index, count }) => ({
+        index,
+        chance: index < 3
+          ? fourthPercent * count / percentCount
+          : (1 - fourthPercent) * count / fixedCount
+      })));
+    }
+
+    return slots;
+  }
+
+  function renderCombinations() {
+    const selected = savedAbilities[grade];
+    const summary = byId('combination-summary');
+    const note = byId('combination-note');
+    const output = byId('combination-results');
+    if (selected.includes('')) {
+      summary.textContent = '재료 옵션을 모두 선택하면 가능한 조합이 표시됩니다.';
+      note.textContent = '';
+      output.replaceChildren();
+      return;
+    }
+
+    let combinations = [{ indices: [], chance: 1 }];
+    for (const slot of slotProbabilities(selected)) {
+      combinations = combinations.flatMap(sequence => slot.map(option => ({
+        indices: [...sequence.indices, option.index],
+        chance: sequence.chance * option.chance
+      })));
+    }
+    combinations.sort((a, b) => b.chance - a.chance);
+    summary.textContent = '가능한 조합 ' + combinations.length.toLocaleString('ko-KR') + '개';
+    const modelNote = grade === 4
+      ? '슬롯별 독립 추첨을 가정한 추정치입니다.'
+      : '슬롯별 독립 추첨을 가정한 추정치입니다. 4번 슬롯은 공지의 비율·고정 확률을 사용하고, 같은 유형 안에서는 재료 옵션 개수에 비례해 배분합니다.';
+    note.textContent = '왼쪽부터 1번 슬롯입니다. ' + modelNote;
+
+    const list = makeNode('div', '', 'combination-list');
+    list.tabIndex = 0;
+    list.setAttribute('role', 'region');
+    list.setAttribute('aria-label', '전체 옵션 조합 표');
+    list.append(probabilityTable(['옵션 조합', '추정 확률'], combinations.map(({ indices, chance }) => [
+      indices.map(index => abilities[index]).join(' · '), percent(chance * 100)
+    ])));
+    output.replaceChildren(list);
+  }
+
+  for (const radio of document.querySelectorAll('input[name="grade"]')) {
+    radio.addEventListener('change', () => {
+      grade = Number(radio.value);
+      renderTargetInputs();
+      renderAbilityInputs();
+    });
+  }
+  renderTargetInputs();
+  renderAbilityInputs();
+</script>
+</body>
+</html>
